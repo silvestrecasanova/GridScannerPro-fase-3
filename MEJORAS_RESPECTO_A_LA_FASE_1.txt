@@ -1,0 +1,97 @@
+GRID SCANNER PRO - QUÉ SE MEJORÓ RESPECTO A LA FASE 1
+=====================================================
+
+RESUMEN EN DOS LÍNEAS
+- Fase 2: cambió casi todo POR DENTRO (el cerebro de la app). La pantalla era prácticamente la misma, por eso la viste "casi igual".
+- Fase 3 (esta entrega): lo que pediste. Ahora la app tiene "MI GRID" (capital, % de ganancia, comisión) y te recomienda,
+  para cada par, cuántos grids poner y el valor mínimo y máximo del grid.
+
+
+POR QUÉ LA FASE 2 SE VEÍA IGUAL (explicación honesta)
+En la Fase 2 no toqué el diseño: reescribí la forma de analizar los mercados y el detector de rupturas. Eso casi no cambia
+cómo se ve la pantalla; lo que sí cambia es QUÉ mercados aparecen como buenos o peligrosos y cuándo avisa una ruptura.
+Lo único visible fue el color/estado de cada par y el número de "TOP GRID".
+
+
+FASE 1 (la base corregida)
+1. ADX corregido. El original calculaba mal el ADX (daba 70-100 siempre) y por eso casi todo mercado salía en rojo
+   ("NO ACTIVAR"). Ahora usa el cálculo correcto (Wilder). RSI y ATR también.
+2. El filtro de pares dejaba fuera monedas buenas por error (ej. JUP). Corregido. Lista de stablecoins/fiat ampliada.
+3. Pide 300 velas en vez de 150 (las medias largas lo necesitan) y no inventa datos: si faltan velas, omite el par.
+4. Pruebas automáticas y compilación del APK en GitHub.
+
+
+FASE 2 (el motor)                                                  ¿Se nota en pantalla?
+1. Puntuación de lateralización con 10 componentes y pesos        Poco (cambia la nota y el estado)
+   configurables; cada mercado guarda el desglose.
+2. Soportes y resistencias reales (pivotes, con conteo de toques)  Indirecto (base del plan de grid)
+3. Donchian, VWAP, oscilaciones dentro del rango                    Indirecto
+4. Detector de rupturas en 4 niveles (advertencia temprana,        Sí, en los estados naranja/rojo
+   posible ruptura, en confirmación, confirmada).
+   - Solo cuentan los CIERRES de 15 min fuera del rango: una mecha no dispara nada.
+   - Debe mantenerse 30 min para confirmarse y no se libera hasta 3 h de calma.
+5. Estados según tu especificación: naranja = ruptura en confirmación, rojo = confirmada o rango no apto.
+6. Una tendencia fuerte en 4h impide que un mercado sea "óptimo".
+7. El estado de ruptura se guarda en el teléfono entre escaneos.
+
+
+FASE 3 (esta entrega: lo que pediste)                              ¿Se nota en pantalla?
+1. Sección "MI GRID": capital en USDT, ganancia neta % por        SÍ (arriba de la pantalla)
+   ciclo y comisión de Binance. Se guarda en el teléfono.
+2. Botón para elegir la base del %: "POR CELDA DE GRID" (lo        SÍ
+   habitual) o "SOBRE CAPITAL TOTAL".
+3. Cada mercado muestra su "Grid sugerido": cantidad de grids,     SÍ
+   mínimo, máximo y ganancia neta por ciclo.
+4. Al TOCAR un par se abre el PLAN DE GRID completo:               SÍ
+   - Valor mínimo y máximo del grid
+   - Número de grids y cuánto sube cada escalón
+   - Capital por orden
+   - Ganancia por ciclo: bruta - comisiones - margen = NETA (en % y en USDT)
+   - Ciclos por día y ganancia diaria ESTIMADA (según lo que se movió el precio en 7 días)
+   - Advertencias (rango débil, precio fuera del rango, capital insuficiente, pocos ciclos, etc.)
+   - Botón "USAR EN VIGILANCIA": carga ese rango para que la app te avise si el precio se acerca a los límites.
+5. "Mejores mercados" ahora solo incluye pares ÓPTIMOS/BUENOS cuyo objetivo SÍ se puede alcanzar con tu capital y tu
+   comisión. Ya no rellena con 4 si no hay 4 buenos: te lo dice. El resto queda en "RESTO DEL RANKING".
+6. Usa el mínimo por orden real de cada par en Binance (no se recomiendan órdenes demasiado pequeñas).
+
+
+CÓMO SE CALCULA EL GRID (para que puedas verificarlo)
+- Rango recomendado = [soporte - tolerancia, resistencia + tolerancia]  (tolerancia = media ATR de 1 hora)
+- Grid geométrico: cada escalón sube un % constante:   paso = (máximo / mínimo)^(1/N) - 1
+- Un ciclo = comprar en un nivel y vender en el siguiente.
+      ganancia NETA del ciclo (%) = paso - 2 x comisión - margen (0.05%)
+- Tu objetivo:
+      POR CELDA:        neto >= tu % objetivo
+      SOBRE EL TOTAL:   neto / N >= tu % objetivo   (por eso salen pocos grids)
+- N = el MAYOR número de grids que cumple el objetivo y que tu capital permite (cada orden >= mínimo del par + 10%).
+
+EJEMPLO ILUSTRATIVO (números de prueba, no son precios de hoy)
+  Capital 1.000 USDT, objetivo 0.5% neto por celda, comisión 0.10% por operación (0.075% si usas BNB).
+  Par con soporte 62.100 y resistencia 66.500: la app recomienda mínimo 61.890, máximo 66.710, 10 grids,
+  cada escalón 0.75%, 100 USDT por orden, neto 0.50% por ciclo (= 0.50 USDT por ciclo).
+  Con la comisión de 0.10%: paso 0.75% - comisiones 0.20% - margen 0.05% = 0.50% neto.
+
+LO QUE DEBES SABER SOBRE TU OBJETIVO DE 0.5%
+- Con comisión 0.10% por lado, para ganar 0.5% neto cada escalón debe subir al menos ~0.75%. Si el par se mueve poco,
+  la app te dirá que no es viable o te mostrará el máximo posible. No es un fallo: es la matemática de las comisiones.
+- Si mides el 0.5% sobre el CAPITAL TOTAL por cada movimiento, cada escalón tendría que subir mucho más y el plan sale
+  con muy pocos grids (a veces 2 o 3). Por eso la opción por defecto es "por celda". Puedes cambiarla con el botón.
+- Interpreté tu 0.5% como "ganancia neta del ciclo, ya descontadas comisiones". Si quisieras otra definición, dímelo.
+
+
+COMO VERIFIQUÉ ESTE TRABAJO (y lo que NO está verificado)
+- La lógica de indicadores, puntuación, rupturas y plan de grid está implementada en Python y probada con 52 pruebas
+  automáticas (incluye valores publicados y casos de la matemática del grid). Todo pasa.
+- El código Android (Kotlin) tiene pruebas equivalentes que se generan desde esa referencia y se ejecutan en GitHub
+  cada vez que compilas el APK. Si el flujo marca verde, esas pruebas pasaron.
+- NO hay verificación con datos reales del mercado todavía: los umbrales por defecto NO están calibrados con
+  historia real, y la ganancia diaria es una ESTIMACIÓN, no una promesa.
+- La app no ejecuta órdenes ni usa claves de Binance: tú creas el grid en Binance con los valores que te da.
+- La interfaz nueva se escribió sin poder abrirla en un teléfono; si algo se ve mal, mándame una captura.
+
+
+PENDIENTE (próximas fases)
+- Control del spread con la profundidad del libro de órdenes y más filtros de liquidez.
+- Pantallas de gráficos, indicadores e historial de alertas; ajustes de umbrales dentro de la app.
+- Servicio en primer plano y notificaciones con enfriamiento.
+- Backtesting con datos históricos reales para calibrar los umbrales.
